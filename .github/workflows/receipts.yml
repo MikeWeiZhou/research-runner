@@ -41,6 +41,19 @@ jobs:
       - name: Set up Claude
         run: npm install -g --silent @anthropic-ai/claude-code >>"$LOG" 2>&1
 
+      - name: Probe (status code only, temporary)
+        env:
+          R_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          R_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
+          P_ID: ${{ secrets.PLAN_ACCESS_CLIENT_ID }}
+          P_SECRET: ${{ secrets.PLAN_ACCESS_CLIENT_SECRET }}
+        run: |
+          for who in R P; do
+            id=${who}_ID; sec=${who}_SECRET
+            c=$(curl -s -o /dev/null -w '%{http_code} %{content_type} -> %{redirect_url}' -X POST -H "CF-Access-Client-Id: ${!id}" -H "CF-Access-Client-Secret: ${!sec}" -H 'Content-Type: application/json' --data '{"log":"probe"}' "$API/api/runner/receipts-log" || true)
+            q=${c#*\?}; echo "$who token -> ${c%%\?*} kid=$(printf %s "$q" | tr '&' '\n' | sed -n 's/^kid=//p' | cut -c1-8)"
+          done
+
       - name: Fetch photos
         env:
           ACCESS_ID: ${{ secrets.PLAN_ACCESS_CLIENT_ID }}
