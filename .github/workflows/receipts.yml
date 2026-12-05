@@ -43,9 +43,8 @@ jobs:
 
       - name: Fetch photos
         env:
-          ACCESS_ID: ${{ secrets.ACCESS_CLIENT_ID }}
-          ACCESS_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
-          RUNNER_TOKEN: ${{ secrets.PLAN_RUNNER_TOKEN }}
+          ACCESS_ID: ${{ secrets.PLAN_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.PLAN_ACCESS_CLIENT_SECRET }}
         run: python3 -I cockpit/plan/runner/fetch.py >>"$LOG" 2>&1
 
       - name: Claude
@@ -56,9 +55,8 @@ jobs:
       - name: Send
         if: always()
         env:
-          ACCESS_ID: ${{ secrets.ACCESS_CLIENT_ID }}
-          ACCESS_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
-          RUNNER_TOKEN: ${{ secrets.PLAN_RUNNER_TOKEN }}
+          ACCESS_ID: ${{ secrets.PLAN_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.PLAN_ACCESS_CLIENT_SECRET }}
           CLAUDE_TOKEN_FOR_SCAN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           COCKPIT_TOKEN_FOR_SCAN: ${{ secrets.COCKPIT_READ_TOKEN }}
           OUTCOME: ${{ job.status }}
