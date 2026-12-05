@@ -41,35 +41,6 @@ jobs:
       - name: Set up Claude
         run: npm install -g --silent @anthropic-ai/claude-code >>"$LOG" 2>&1
 
-      - name: Probe (status code only, temporary)
-        env:
-          ACCESS_ID: ${{ secrets.PLAN_ACCESS_CLIENT_ID }}
-          ACCESS_SECRET: ${{ secrets.PLAN_ACCESS_CLIENT_SECRET }}
-        run: |
-          echo "id: len ${#ACCESS_ID}, ends .access: $([[ $ACCESS_ID == *.access ]] && echo yes || echo no), whitespace: $([[ $ACCESS_ID =~ [[:space:]] ]] && echo yes || echo no)"
-          echo "secret sha8: $(printf %s "$ACCESS_SECRET" | sha256sum | cut -c1-8), id sha8: $(printf %s "$ACCESS_ID" | sha256sum | cut -c1-8)"
-          echo "secret: len ${#ACCESS_SECRET}, hex only: $([[ $ACCESS_SECRET =~ ^[0-9a-f]+$ ]] && echo yes || echo no), whitespace: $([[ $ACCESS_SECRET =~ [[:space:]] ]] && echo yes || echo no), looks like an id: $([[ $ACCESS_SECRET == *.access ]] && echo yes || echo no)"
-          for u in /api/runner/receipts-log /api/runner/receipts/x; do
-            code=$(curl -s -o /dev/null -w '%{http_code} %{content_type} -> %{redirect_url}' -X POST -H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET" -H 'Content-Type: application/json' -H 'User-Agent: plan-runner' --data '{"log":"probe"}' "$API$u" || true)
-            echo "$u -> ${code%%\?*}"
-          done
-          for i in 1 2; do
-            c=$(curl -s -o /dev/null -w '%{http_code} %{content_type} -> %{redirect_url}' -H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET" "$API/api/runner/receipts" || true)
-            echo "GET /api/runner/receipts #$i -> ${c%%\?*}"
-            q=${c#*\?}; echo "  kid=$(printf %s "$q" | tr '&' '\n' | sed -n 's/^kid=//p') redirect_url=$(printf %s "$q" | tr '&' '\n' | sed -n 's/^redirect_url=//p')"
-          done
-          code=$(python3 -c "
-          import os,urllib.request,urllib.error
-          r=urllib.request.Request(os.environ['API']+'/api/runner/receipts-log',data=b'{\"log\":\"probe-py\"}',method='POST',headers={'CF-Access-Client-Id':os.environ['ACCESS_ID'],'CF-Access-Client-Secret':os.environ['ACCESS_SECRET'],'User-Agent':'plan-runner','Content-Type':'application/json'})
-          try:
-            print(urllib.request.urlopen(r,timeout=30).status)
-          except urllib.error.HTTPError as e:
-            print(e.code, e.headers.get('content-type'), e.headers.get('server'))
-          except Exception as e:
-            print(type(e).__name__)
-          " 2>&1 | tail -1)
-          echo "python receipts-log -> $code"
-
       - name: Fetch photos
         env:
           ACCESS_ID: ${{ secrets.PLAN_ACCESS_CLIENT_ID }}
