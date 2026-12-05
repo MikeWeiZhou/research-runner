@@ -1,0 +1,69 @@
+# research-runner: .github/workflows/receipts.yml. Source of truth: cockpit plan/runner/workflow/receipts.yml.
+# Plan's receipt reader. The repo is public, so nothing private may reach GitHub:
+# - started by the Plan API with workflow_dispatch and NO inputs; the run name is fixed;
+# - every step's output goes to a private log file ($LOG), never to the public log, which shows step
+#   names and pass/fail only. Report uploads the log, with secrets blanked, to the Plan API (D1, behind Access);
+# - no artifacts, no caches, no outputs; photos and what was read live only on the runner's disk and
+#   are deleted at the end (the VM is thrown away too).
+# See cockpit plan/runner/README.md for the full list of what keeps it private.
+name: receipts
+run-name: receipts
+on:
+  workflow_dispatch: {}
+permissions: {}            # GITHUB_TOKEN gets nothing
+concurrency:
+  group: plan-receipts     # one run at a time; a run started while one is going waits, then reads what is left
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14    # under the API's 15-minute lease: receipts a dead run held go back in the queue
+    env:
+      WORK: ${{ github.workspace }}/work
+      LOG: ${{ github.workspace }}/log/run.log
+      API: https://plan.zhoumike.com
+    steps:
+      - name: Start
+        run: |
+          mkdir -p "$WORK" "$(dirname "$LOG")"; : > "$LOG"; chmod 700 "$WORK" "$(dirname "$LOG")"
+
+      - name: Check out cockpit (read-only)
+        env:
+          COCKPIT_READ_TOKEN: ${{ secrets.COCKPIT_READ_TOKEN }}
+        run: |
+          {
+            AUTH="Authorization: Basic $(printf 'x-access-token:%s' "$COCKPIT_READ_TOKEN" | base64 -w0)"
+            git -c http.extraHeader="$AUTH" clone --quiet --depth 1 --filter=blob:none --sparse \
+              https://github.com/MikeWeiZhou/cockpit.git cockpit
+            git -C cockpit -c http.extraHeader="$AUTH" sparse-checkout set plan/runner
+          } >>"$LOG" 2>&1
+
+      - name: Set up Claude
+        run: npm install -g --silent @anthropic-ai/claude-code >>"$LOG" 2>&1
+
+      - name: Fetch photos
+        env:
+          ACCESS_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
+          RUNNER_TOKEN: ${{ secrets.PLAN_RUNNER_TOKEN }}
+        run: python3 -I cockpit/plan/runner/fetch.py >>"$LOG" 2>&1
+
+      - name: Claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: bash cockpit/plan/runner/read.sh >>"$LOG" 2>&1
+
+      - name: Send
+        if: always()
+        env:
+          ACCESS_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
+          RUNNER_TOKEN: ${{ secrets.PLAN_RUNNER_TOKEN }}
+          CLAUDE_TOKEN_FOR_SCAN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          COCKPIT_TOKEN_FOR_SCAN: ${{ secrets.COCKPIT_READ_TOKEN }}
+          OUTCOME: ${{ job.status }}
+        run: python3 -I cockpit/plan/runner/send.py >/dev/null 2>&1 || true
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "$WORK" "$(dirname "$LOG")" cockpit ~/.claude ~/.claude.json >/dev/null 2>&1 || true
