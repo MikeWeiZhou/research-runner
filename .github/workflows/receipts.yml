@@ -46,9 +46,9 @@ jobs:
           ACCESS_ID: ${{ secrets.PLAN_ACCESS_CLIENT_ID }}
           ACCESS_SECRET: ${{ secrets.PLAN_ACCESS_CLIENT_SECRET }}
         run: |
-          for u in /api/health /api/runner/receipts-log; do
-            code=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' -X POST -H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET" -H 'Content-Type: application/json' -H 'User-Agent: plan-runner' --data '{"log":"probe"}' "$API$u" || true)
-            echo "$u -> $code"
+          for u in /api/runner/receipts-log /api/runner/receipts/x; do
+            code=$(curl -s -o /dev/null -w '%{http_code} %{content_type} -> %{redirect_url}' -X POST -H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET" -H 'Content-Type: application/json' -H 'User-Agent: plan-runner' --data '{"log":"probe"}' "$API$u" || true)
+            echo "$u -> ${code%%\?*}"
           done
           code=$(python3 -c "
           import os,urllib.request,urllib.error
