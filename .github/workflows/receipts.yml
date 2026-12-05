@@ -53,6 +53,10 @@ jobs:
             code=$(curl -s -o /dev/null -w '%{http_code} %{content_type} -> %{redirect_url}' -X POST -H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET" -H 'Content-Type: application/json' -H 'User-Agent: plan-runner' --data '{"log":"probe"}' "$API$u" || true)
             echo "$u -> ${code%%\?*}"
           done
+          for i in 1 2; do
+            c=$(curl -s -o /dev/null -w '%{http_code} %{content_type} -> %{redirect_url}' -H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET" "$API/api/runner/receipts" || true)
+            echo "GET /api/runner/receipts #$i -> ${c%%\?*}"
+          done
           code=$(python3 -c "
           import os,urllib.request,urllib.error
           r=urllib.request.Request(os.environ['API']+'/api/runner/receipts-log',data=b'{\"log\":\"probe-py\"}',method='POST',headers={'CF-Access-Client-Id':os.environ['ACCESS_ID'],'CF-Access-Client-Secret':os.environ['ACCESS_SECRET'],'User-Agent':'plan-runner','Content-Type':'application/json'})
