@@ -56,6 +56,7 @@ jobs:
           for i in 1 2; do
             c=$(curl -s -o /dev/null -w '%{http_code} %{content_type} -> %{redirect_url}' -H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET" "$API/api/runner/receipts" || true)
             echo "GET /api/runner/receipts #$i -> ${c%%\?*}"
+            q=${c#*\?}; echo "  kid=$(printf %s "$q" | tr '&' '\n' | sed -n 's/^kid=//p') redirect_url=$(printf %s "$q" | tr '&' '\n' | sed -n 's/^redirect_url=//p')"
           done
           code=$(python3 -c "
           import os,urllib.request,urllib.error
