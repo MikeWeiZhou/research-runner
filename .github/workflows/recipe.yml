@@ -1,0 +1,67 @@
+# research-runner: .github/workflows/recipe.yml. Source of truth: cockpit recipes/runner/recipe.yml.
+# Started by the Recipes app (recipes.zhoumike.com) with workflow_dispatch when the phone has read a post.
+# Inputs are opaque ids only. Every step's output goes to a private log file; the public log shows step names and
+# pass/fail only. Claude's step holds only the Claude token; the app credentials are only in Fetch and Save.
+name: recipe
+run-name: recipe
+on:
+  workflow_dispatch:
+    inputs:
+      phase: { description: 'recipe', required: true, type: choice, options: [recipe] }
+      topic: { description: 'recipe id', required: true, type: string }
+      question: { description: unused, required: false, type: string, default: '' }
+permissions: {}
+concurrency:
+  group: recipe-${{ inputs.topic }}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TOPIC: ${{ inputs.topic }}
+      WORK: ${{ github.workspace }}/work
+      LOG: ${{ github.workspace }}/work.log
+    steps:
+      - name: Check inputs
+        run: |
+          [[ "${{ inputs.phase }}" == recipe && "$TOPIC" =~ ^r_[a-z0-9]{12}$ ]] || exit 1
+          echo "::add-mask::$TOPIC"; mkdir -p "$WORK"; : > "$LOG"
+
+      - name: Check out cockpit (read-only)
+        env:
+          COCKPIT_READ_TOKEN: ${{ secrets.COCKPIT_READ_TOKEN }}
+        run: |
+          {
+            AUTH="Authorization: Basic $(printf 'x-access-token:%s' "$COCKPIT_READ_TOKEN" | base64 -w0)"
+            git -c http.extraHeader="$AUTH" clone --quiet --depth 1 --filter=blob:none --sparse \
+              https://github.com/MikeWeiZhou/cockpit.git cockpit
+            git -C cockpit -c http.extraHeader="$AUTH" sparse-checkout set recipes/runner
+          } >>"$LOG" 2>&1
+
+      - name: Set up tools
+        run: npm install -g --silent @anthropic-ai/claude-code >>"$LOG" 2>&1
+
+      - name: Fetch post
+        env:
+          ACCESS_ID: ${{ secrets.RECIPES_ACCESS_ID }}
+          ACCESS_SECRET: ${{ secrets.RECIPES_ACCESS_SECRET }}
+          RUNNER_TOKEN: ${{ secrets.RECIPES_RUNNER_TOKEN }}
+        run: python3 cockpit/recipes/runner/fetch.py >>"$LOG" 2>&1
+
+      - name: Claude
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: bash cockpit/recipes/runner/claude.sh >>"$LOG" 2>&1
+
+      - name: Save
+        if: always()
+        env:
+          ACCESS_ID: ${{ secrets.RECIPES_ACCESS_ID }}
+          ACCESS_SECRET: ${{ secrets.RECIPES_ACCESS_SECRET }}
+          RUNNER_TOKEN: ${{ secrets.RECIPES_RUNNER_TOKEN }}
+          LOGFILE: ${{ github.workspace }}/work.log
+        run: python3 cockpit/recipes/runner/save.py >>"$LOG" 2>&1
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "$WORK" "$LOG" cockpit ~/.claude ~/.claude.json >/dev/null 2>&1 || true
