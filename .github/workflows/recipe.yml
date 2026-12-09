@@ -43,8 +43,8 @@ jobs:
 
       - name: Fetch post
         env:
-          ACCESS_ID: ${{ secrets.RECIPES_ACCESS_ID }}
-          ACCESS_SECRET: ${{ secrets.RECIPES_ACCESS_SECRET }}
+          ACCESS_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
           RUNNER_TOKEN: ${{ secrets.RECIPES_RUNNER_TOKEN }}
         run: python3 cockpit/recipes/runner/fetch.py >>"$LOG" 2>&1
 
@@ -56,8 +56,8 @@ jobs:
       - name: Save
         if: always()
         env:
-          ACCESS_ID: ${{ secrets.RECIPES_ACCESS_ID }}
-          ACCESS_SECRET: ${{ secrets.RECIPES_ACCESS_SECRET }}
+          ACCESS_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
           RUNNER_TOKEN: ${{ secrets.RECIPES_RUNNER_TOKEN }}
           LOGFILE: ${{ github.workspace }}/work.log
         run: python3 cockpit/recipes/runner/save.py >>"$LOG" 2>&1
