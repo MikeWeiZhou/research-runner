@@ -1,5 +1,7 @@
 # research-runner: .github/workflows/place.yml. Source of truth: cockpit places/runner/place.yml.
-# Started by the Places app (places.zhoumike.com) with workflow_dispatch when the links of a pasted item are read.
+# Started by the Places app (places.zhoumike.com) with workflow_dispatch when the links of a pasted item are read
+# (phase place: draft the place), and again for a place in mainland China once a phone searched Amap for it (phase
+# amap: pick which Amap result it is; places/lib/amapfind.js).
 # Inputs are opaque ids only. Every step's output goes to a private log file; the public log shows step names and
 # pass/fail only. Claude's step holds only the Claude token; the app credentials are only in Fetch and Save.
 name: place
@@ -7,7 +9,7 @@ run-name: place
 on:
   workflow_dispatch:
     inputs:
-      phase: { description: 'place', required: true, type: choice, options: [place] }
+      phase: { description: 'place or amap', required: true, type: choice, options: [place, amap] }
       topic: { description: 'link id', required: true, type: string }
       question: { description: unused, required: false, type: string, default: '' }
 permissions: {}
@@ -19,12 +21,13 @@ jobs:
     timeout-minutes: 20
     env:
       TOPIC: ${{ inputs.topic }}
+      PHASE: ${{ inputs.phase }}
       WORK: ${{ github.workspace }}/work
       LOG: ${{ github.workspace }}/work.log
     steps:
       - name: Check inputs
         run: |
-          [[ "${{ inputs.phase }}" == place && "$TOPIC" =~ ^l_[a-z0-9]{12}$ ]] || exit 1
+          [[ ( "$PHASE" == place || "$PHASE" == amap ) && "$TOPIC" =~ ^l_[a-z0-9]{12}$ ]] || exit 1
           echo "::add-mask::$TOPIC"; mkdir -p "$WORK"; : > "$LOG"
 
       - name: Check out cockpit (read-only)
