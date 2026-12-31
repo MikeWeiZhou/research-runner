@@ -1,0 +1,49 @@
+# research-runner: .github/workflows/wardrobe.yml. Source of truth: bunny-pouch jobs/wardrobe.yml.
+# The wardrobe's picture job (pouch.bunnylog.ca, Try on). The repo is public, so nothing private may reach GitHub:
+# - started by Pouch with workflow_dispatch and NO inputs; the run name is fixed;
+# - every step's output is thrown away, so the public log shows step names and pass/fail only. The program
+#   keeps its own log and sends it, with addresses and keys blanked, to Pouch (D1, behind Access);
+# - no artifacts, no caches, no outputs; photos and pictures live only on the runner's disk and are deleted at
+#   the end (the VM is thrown away too);
+# - the program itself is not in this repo: the run fetches it from Pouch with the Access service token.
+# See bunny-pouch README.md ("Picture job") and public/_job/tryon/run.py.
+name: wardrobe
+run-name: wardrobe
+on:
+  workflow_dispatch: {}
+permissions: {}            # GITHUB_TOKEN gets nothing
+concurrency:
+  group: pouch-wardrobe    # one run at a time (one ChatGPT sign-in); a run started while one is going waits, then takes what is left
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WORK: ${{ github.workspace }}/work
+      API: https://pouch.bunnylog.ca/api/tryon/runner
+      CODEX_VERSION: ''    # empty: the newest Codex CLI. Set a version here to hold it still
+    steps:
+      - name: Start
+        run: |
+          mkdir -p "$WORK"; chmod 700 "$WORK"
+
+      - name: Fetch the program
+        env:
+          ACCESS_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
+        run: |
+          curl -fsS --max-time 60 -o "$WORK/run.py" \
+            -H "CF-Access-Client-Id: $ACCESS_ID" -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+            "$API/code/run.py" >/dev/null 2>&1
+
+      - name: Work
+        env:
+          ACCESS_ID: ${{ secrets.ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.ACCESS_CLIENT_SECRET }}
+          CODEX_AUTH_JSON: ${{ secrets.CODEX_AUTH_JSON }}
+        run: python3 -I "$WORK/run.py" >/dev/null 2>&1
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "$WORK" ~/.codex >/dev/null 2>&1 || true
