@@ -18,10 +18,11 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60    # run.py is told the same number (RUN_MINUTES)
     env:
       WORK: ${{ github.workspace }}/work
       API: https://pouch.bunnylog.ca/api/tryon/runner
+      RUN_MINUTES: '60'
       CODEX_VERSION: ''    # empty: the newest Codex CLI. Set a version here to hold it still
     steps:
       - name: Start
