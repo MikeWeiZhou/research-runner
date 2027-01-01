@@ -1,12 +1,12 @@
 # research-runner: .github/workflows/wardrobe.yml. Source of truth: bunny-pouch jobs/wardrobe.yml.
-# The wardrobe's picture job (pouch.bunnylog.ca, Try on). The repo is public, so nothing private may reach GitHub:
+# The Wardrobe app's picture job (pouch.bunnylog.ca). The repo is public, so nothing private may reach GitHub:
 # - started by Pouch with workflow_dispatch and NO inputs; the run name is fixed;
 # - every step's output is thrown away, so the public log shows step names and pass/fail only. The program
 #   keeps its own log and sends it, with addresses and keys blanked, to Pouch (D1, behind Access);
 # - no artifacts, no caches, no outputs; photos and pictures live only on the runner's disk and are deleted at
 #   the end (the VM is thrown away too);
 # - the program itself is not in this repo: the run fetches it from Pouch with the Access service token.
-# See bunny-pouch README.md ("Picture job") and public/_job/tryon/run.py.
+# See bunny-pouch README.md ("Picture job") and public/_job/wardrobe/run.py.
 name: wardrobe
 run-name: wardrobe
 on:
